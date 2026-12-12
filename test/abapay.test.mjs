@@ -93,3 +93,41 @@ test("TOKEN=USAT: picks USA₮ out of a multi-token 402 and pays with it", async
   const paid = JSON.parse(Buffer.from(calls.at(-1).init.headers["X-PAYMENT"], "base64").toString());
   assert.equal(paid.payload.authorization.value, "76700");
 });
+
+// ── Bank transfers (verified agents only) ──
+
+test("bank: the bank code and 10-digit account go where AbaPay expects them", async () => {
+  assert.deepEqual(await bill({ category: "bank", service: "044", account: "0123456789", naira: 25000 }), {
+    serviceID: "bank-transfer", serviceCategory: "BANK", network: "BANK", billersCode: "0123456789", variation_code: "044", nairaAmount: 25000, token: "USDC",
+  });
+  await assert.rejects(bill({ category: "bank", service: "044", account: "12345", naira: 100 }), /10-digit/);
+  await assert.rejects(bill({ category: "bank", service: "access", account: "0123456789", naira: 100 }), /bank code/);
+});
+
+test("bank without SELF_AGENT_KEY: refused before any request", async () => {
+  delete process.env.SELF_AGENT_KEY;
+  stub();
+  const r = await payBill({ category: "bank", service: "044", account: "0123456789", naira: 1000 });
+  assert.equal(r.status, "SELF_AGENT_REQUIRED");
+  assert.equal(calls.length, 0);
+});
+
+test("bank with a Self key: name checked first, shown at approval, requests Self-signed", async () => {
+  process.env.SELF_AGENT_KEY = "0x" + "22".repeat(32);
+  process.env.MAX_USD = "20";
+  const tx = "0x" + "ef".repeat(32);
+  let seen;
+  try {
+    stub([200, { success: true, accountName: "ADA OBI" }], [402, challenge("760000")], [200, { success: true, status: "AWAITING_PAYOUT", tx_hash: tx, request_id: "r3" }]);
+    const r = await payBill({ category: "bank", service: "044", account: "0123456789", naira: 1000 }, { approve: async (p) => { seen = p; return true; } });
+    assert.equal(r.ok, true);
+    assert.equal(r.recipient, "ADA OBI");
+    assert.equal(seen.recipient, "ADA OBI");
+    assert.match(calls[0].url, /\/api\/monnify\/verify$/);
+    assert.ok(calls[1].init.headers["x-self-agent-signature"]);
+    assert.ok(calls[2].init.headers["x-self-agent-signature"]);
+    assert.equal(JSON.parse(calls[1].init.body).variation_code, "044");
+  } finally {
+    delete process.env.SELF_AGENT_KEY;
+  }
+});

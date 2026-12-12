@@ -1,6 +1,6 @@
 {
   "name": "abapay-reference-agent",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A small open-source agent that pays real bills (airtime, data, electricity, cable) on Celo through AbaPay with x402 — with a spending cap and optional Self Agent ID.",
   "type": "module",
   "license": "MIT",
