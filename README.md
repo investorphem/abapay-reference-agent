@@ -61,6 +61,7 @@ enforces the cap and asks you at the terminal before signing. The model never se
 | `new-wallet` | Make a fresh key and address |
 | `wallet` | Address and USDC/USD₮/USA₮ balances on Celo |
 | `plans <service>` | Plans and prices, e.g. `mtn-data`, `dstv`, `waec` |
+| `banks [name]` | Nigerian bank codes, e.g. `banks access` |
 | `quote <category> <service> <account> [naira] [--plan CODE]` | Price in dollars, without paying |
 | `pay <category> <service> <account> [naira] [--plan CODE] [--yes]` | Pay (within the cap) |
 | `ask "<request>"` | Plain-English request, via Claude |
@@ -83,7 +84,21 @@ Services: `mtn`, `airtel`, `glo`, `etisalat` (9mobile) for airtime; the same wit
 data; `ikeja-electric`, `eko-electric`, `abuja-electric`, `ibadan-electric`, `kano-electric`,
 `portharcourt-electric` and the other DisCos; `dstv`, `gotv`, `startimes`; `waec`, `jamb`.
 
-## Self Agent ID (optional)
+### Bank transfers (verified agents)
+
+A verified agent can send naira to any Nigerian bank account. It needs a Self Agent ID
+(`SELF_AGENT_KEY`, see below); without one AbaPay refuses before anything is signed.
+
+```bash
+npm run agent -- banks access                         # find the bank code
+npm run agent -- pay bank 044 0123456789 5000         # bank code, 10-digit account, naira
+```
+
+The account holder's name is checked first and shown with the price, so you confirm who you're
+paying before anything is signed. The price includes AbaPay's ₦100 transfer fee (plus ₦50 stamp
+duty from ₦10,000). Set `MAX_USD` high enough to cover the amount: ₦5,000 is about $4.
+
+## Self Agent ID (optional; required for bank transfers)
 
 If you've registered your agent at [app.ai.self.xyz](https://app.ai.self.xyz), put its key in
 `SELF_AGENT_KEY`. Every request is then signed with it (`x-self-agent-*` headers), and AbaPay
